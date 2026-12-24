@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KEYSPEED</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1e2b;--sub:#676e8a;--fg:#e4e7f5;--main:#7dd3c0;--err:#f0647a;--box:#14161f}
+[data-theme=light]{--bg:#eef0f4;--sub:#8b91a3;--fg:#20232e;--main:#3457d5;--err:#c6283f;--box:#e0e3ea}
+[data-theme=plum]{--bg:#2a1f33;--sub:#8a7698;--fg:#f3e9f7;--main:#ffb86b;--err:#ff6584;--box:#211828}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:'Roboto Mono',monospace}
+.wrap{max-width:1000px;margin:auto;padding:24px}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{margin:0 auto 0 0;color:var(--main);font-size:1.8rem;cursor:pointer}
+button,select,input{font:inherit;border:0;border-radius:8px;padding:7px 12px;background:none;color:var(--sub);cursor:pointer}
+button:hover{color:var(--fg)}button.on{color:var(--main)}
+:focus-visible{outline:2px solid var(--main)}
+.bar{display:flex;flex-wrap:wrap;justify-content:center;background:var(--box);border-radius:10px;padding:4px;margin:48px 0}
+.bar i{width:3px;background:var(--bg);margin:4px 10px}
+#live{color:var(--main);font-size:1.8rem;height:2.4rem}
+#view{height:9rem;overflow:hidden;font-size:1.7rem;line-height:3rem;cursor:text}
+#words{display:flex;flex-wrap:wrap;column-gap:.6em;position:relative;color:var(--sub);transition:top .15s}
+.c{color:var(--fg)}.x{color:var(--err)}.e{color:var(--err);opacity:.6}.w.bad{text-decoration:underline var(--err)}
+#caret{position:absolute;width:3px;height:2rem;background:var(--main);transition:left .08s,top .08s}
+#hidden{position:absolute;opacity:0;top:0;left:-999px}
+.center{text-align:center;margin-top:24px}
+.stats{display:flex;flex-wrap:wrap;gap:32px}.stats div{color:var(--sub)}.stats b{display:block;font-size:2.4rem;color:var(--main)}
+canvas{width:100%;height:220px;margin:24px 0}
+table{width:100%;border-collapse:collapse;margin-top:16px}td,th{text-align:left;padding:8px}tr:nth-child(even){background:var(--box)}th{color:var(--sub);font-weight:400}
+dialog{background:var(--box);color:var(--fg);border:0;border-radius:12px;width:min(340px,92vw)}
+dialog input{width:100%;background:var(--bg);color:var(--fg);margin:5px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="logo">keyspeed</h1>
+  <button data-page="test">test</button><button data-page="board">reytinq</button><button data-page="mine">tarixçəm</button>
+  <select id="theme" aria-label="Tema"><option value="dark">tünd</option><option value="light">açıq</option><option value="plum">gavalı</option></select>
+  <button id="authBtn">daxil ol</button>
+</header>
+<div class="bar" id="bar"></div>
+<main id="test">
+  <div id="live"></div>
+  <div id="view"><div id="words"></div></div>
+  <input id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="center"><button id="again">↻ yenidən (Tab)</button></div>
+</main>
+<main id="result" hidden>
+  <div class="stats" id="stats"></div>
+  <canvas id="chart" width="950" height="220"></canvas>
+  <div class="center"><span id="msg"></span><br><button id="next">növbəti test (Tab)</button></div>
+</main>
+<main id="list" hidden><div id="table"></div></main>
+</div>
+<dialog id="auth">
+  <input id="user" placeholder="istifadəçi adı (qeydiyyat üçün)" maxlength="20">
+  <input id="mail" type="email" placeholder="e-poçt">
+  <input id="pass" type="password" placeholder="şifrə (ən azı 6 simvol)">
+  <button id="login">daxil ol</button><button id="signup">qeydiyyat</button><button id="close">bağla</button>
+  <p id="authMsg" role="status"></p>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_="https://eflabnajltrxouvsynxx.supabase.co",KEY="sb_publishable_BIBiIKlKh6vc5OcLOgrPkA_Hn4BtElf";
+let db=null;try{db=supabase.createClient(URL_,KEY)}catch(e){console.error(e)}
+const $=id=>document.getElementById(id);
+const DICT={az:"və bir bu da üçün ilə o gün ev su kitab yol iş ana ata dost şəhər dəniz günəş yaxşı böyük kiçik yeni gözəl gəlmək getmək yazmaq oxumaq görmək demək istəmək zaman insan dünya həyat söz ürək çörək ağac küçə məktəb müəllim axşam səhər indi sonra çox az hava torpaq dağ çay meşə qapı pəncərə ölkə xalq dil fikir sual cavab başlamaq bilmək".split(" "),
+en:"the be of and a to in he have it that for they with as not on she at by this we you do but from or which one would all will there say who make when can more if no man out other so what time up go about than into could state only new year some take come these know see use get like then first any work now may such give over think most even find day also after way many must look before great back through long where much should well people down own just".split(" ")};
+let cfg={mode:"time",amount:30,lang:"az",punct:false,num:false};
+try{Object.assign(cfg,JSON.parse(localStorage.ks||"{}"));$("theme").value=localStorage.ksTheme||"dark"}catch(e){}
+document.documentElement.dataset.theme=$("theme").value;
+let words,wi,typedWords,start,timer,over,samples,keys,bad,me=null,pending=null,page="test";
+const input=$("hidden"),box=$("words");
+const pick=a=>a[Math.random()*a.length|0];
+function makeWord(){
+  let w=cfg.num&&Math.random()<.12?String(Math.random()*1000|0):pick(DICT[cfg.lang]);
+  if(cfg.punct){if(Math.random()<.15)w=w[0].toLocaleUpperCase(cfg.lang)+w.slice(1);if(Math.random()<.18)w+=pick([".",",","?","!",";",":"])}
+  return w;
+}
+function addWords(n){for(let i=0;i<n;i++){const w=makeWord();words.push(w);const d=document.createElement("div");d.className="w";box.appendChild(d);paint(words.length-1,"")}}
+function paint(i,t){
+  const d=box.querySelectorAll(".w")[i],w=words[i];d.textContent="";
+  for(let j=0;j<Math.max(w.length,t.length);j++){const s=document.createElement("span");s.textContent=w[j]??t[j];s.className=j>=t.length?"":j>=w.length?"e":t[j]===w[j]?"c":"x";d.appendChild(s)}
+}
+function caret(){
+  const d=box.querySelectorAll(".w")[wi],n=input.value.length,s=d.children[Math.min(n,d.children.length-1)],c=$("caret");
+  c.style.left=s.offsetLeft+(n>=d.children.length?s.offsetWidth:0)+"px";c.style.top=s.offsetTop+8+"px";
+  box.style.top=-Math.max(0,d.offsetTop-48)+"px";
+}
+function reset(){
+  clearInterval(timer);wi=0;words=[];typedWords=[];samples=[];keys=bad=0;start=null;over=false;pending=null;
+  box.innerHTML='<span id="caret"></span>';box.style.top=0;input.value="";
+  addWords(cfg.mode==="time"?80:cfg.amount);show("test");
+  $("live").textContent=cfg.mode==="time"?cfg.amount:"0/"+cfg.amount;caret();input.focus();
+}
+function count(){
+  const r={good:0,ok:0,no:0,extra:0,miss:0,all:0};
+  [...typedWords,input.value].forEach((t,i)=>{
+    const w=words[i]||"",done=i<typedWords.length;
+    for(let j=0;j<t.length;j++)j>=w.length?r.extra++:t[j]===w[j]?r.ok++:r.no++;
+    if(done){r.miss+=Math.max(0,w.length-t.length);if(t===w)r.good+=w.length+1}else if(w.startsWith(t))r.good+=t.length;
+    r.all+=t.length+(done?1:0);
+  });
+  return r;
+}
+const elapsed=()=>(Date.now()-start)/1000;
+let lastAll=0,lastSec=0;
+function tick(){
+  const t=elapsed(),r=count();
+  if(cfg.mode==="time"){$("live").textContent=Math.max(0,Math.ceil(cfg.amount-t));if(t>=cfg.amount)return finish()}
+  if(t-lastSec>=1){samples.push({wpm:r.good*12/t,raw:(r.all-lastAll)*12/(t-lastSec)});lastAll=r.all;lastSec=t}
+}
+input.addEventListener("input",()=>{
+  if(over)return;
+  if(!start){start=Date.now();lastAll=lastSec=0;timer=setInterval(tick,100)}
+  let v=input.value;const space=v.endsWith(" ");v=v.trim();
+  if(space){
+    input.value="";if(!v)return;
+    keys++;if(v!==words[wi])bad++;
+    typedWords.push(v);paint(wi,v);box.querySelectorAll(".w")[wi].classList.toggle("bad",v!==words[wi]);wi++;
+    if(cfg.mode==="words"){$("live").textContent=wi+"/"+cfg.amount;if(wi>=cfg.amount)return finish()}
+    else if(words.length-wi<40)addWords(40);
+  }else{
+    const prev=box.querySelectorAll(".w")[wi].dataset.t||"";
+    if(v.length>prev.length){keys++;if(v[v.length-1]!==words[wi][v.length-1])bad++}
+    paint(wi,v);
+    if(cfg.mode==="words"&&wi===cfg.amount-1&&v===words[wi])return finish();
+  }
+  if(box.querySelectorAll(".w")[wi])box.querySelectorAll(".w")[wi].dataset.t=input.value;
+  caret();
+});
+input.addEventListener("beforeinput",e=>{
+  if(!over&&!input.value&&e.inputType.startsWith("delete")&&wi&&typedWords[wi-1]!==words[wi-1]){
+    e.preventDefault();wi--;input.value=typedWords.pop();box.querySelectorAll(".w")[wi].classList.remove("bad");caret();
+  }
+});
+function finish(){
+  if(over)return;over=true;clearInterval(timer);
+  const t=cfg.mode==="time"?cfg.amount:Math.max(elapsed(),1),r=count();
+  const wpm=Math.round(r.good*12/t),raw=Math.round(r.all*12/t),acc=keys?Math.round((keys-bad)/keys*100):0;
+  if(!samples.length)samples=[{wpm,raw}];
+  const avg=samples.reduce((a,s)=>a+s.raw,0)/samples.length;
+  const sd=Math.sqrt(samples.reduce((a,s)=>a+(s.raw-avg)**2,0)/samples.length);
+  const con=avg?Math.max(0,Math.round(100-sd/avg*100)):0;
+  $("stats").innerHTML=[["wpm",wpm],["dəqiqlik",acc+"%"],["raw",raw],["sabitlik",con+"%"],["düz/səhv/artıq/buraxılan",[r.ok,r.no,r.extra,r.miss].join("/")],["vaxt",Math.round(t)+"s"]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("");
+  show("result");draw();
+  pending={wpm,accuracy:acc,raw,consistency:con,mode:cfg.mode,duration:cfg.amount,lang:cfg.lang};save();
+}
+function draw(){
+  const g=$("chart").getContext("2d"),css=getComputedStyle(document.documentElement),max=Math.max(10,...samples.flatMap(s=>[s.wpm,s.raw]));
+  g.clearRect(0,0,950,220);g.font="14px monospace";g.fillStyle=css.getPropertyValue("--sub");g.fillText(Math.round(max),0,14);g.fillText("0",0,215);
+  for(const [k,col] of [["raw","--sub"],["wpm","--main"]]){
+    g.strokeStyle=g.fillStyle=css.getPropertyValue(col);g.lineWidth=3;g.beginPath();
+    samples.forEach((s,i)=>{const x=40+i*900/Math.max(1,samples.length-1),y=210-s[k]/max*200;i?g.lineTo(x,y):g.moveTo(x,y);g.fillRect(x-2,y-2,5,5)});g.stroke();
+  }
+}
+async function save(){
+  if(!pending)return;
+  if(!me){$("msg").textContent="Nəticəni saxlamaq üçün daxil olun.";return}
+  const row=pending;pending=null;
+  const {error}=await db.from("scores").insert({...row,name:(me.user_metadata.username||"istifadəçi").slice(0,20)});
+  $("msg").textContent=error?"Saxlanmadı: "+error.message:"Nəticə saxlandı.";
+}
+async function table(mine){
+  const el=$("table");
+  if(!db){el.textContent="Supabase yüklənmədi.";return}
+  if(mine&&!me){el.textContent="Tarixçəni görmək üçün daxil olun.";return}
+  el.textContent="Yüklənir...";
+  let q=db.from("scores").select("name,user_id,wpm,accuracy,raw,consistency,created_at").eq("mode",cfg.mode).eq("duration",cfg.amount).eq("lang",cfg.lang);
+  q=mine?q.eq("user_id",me.id).order("created_at",{ascending:false}).limit(50):q.not("user_id","is",null).order("wpm",{ascending:false}).limit(500);
+  let {data,error}=await q;
+  if(error){el.textContent="Yüklənmədi: "+error.message;return}
+  if(!mine){const seen=new Set;data=data.filter(r=>!seen.has(r.user_id)&&seen.add(r.user_id)).slice(0,25)}
+  if(!data.length){el.textContent="Bu rejimdə hələ nəticə yoxdur.";return}
+  el.innerHTML="<table><tr><th>#</th><th>ad</th><th>wpm</th><th>dəqiqlik</th><th>raw</th><th>sabitlik</th><th>tarix</th></tr></table>";
+  data.forEach((r,i)=>{const tr=el.firstChild.insertRow();[i+1,r.name,r.wpm,r.accuracy+"%",r.raw,r.consistency+"%",new Date(r.created_at).toLocaleDateString("az")].forEach(v=>tr.insertCell().textContent=v)});
+}
+function show(p){for(const id of ["test","result","list"])$(id).hidden=id!==p}
+function go(p){page=p;document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="test")reset();else{clearInterval(timer);over=true;show("list");table(p==="mine")}}
+function bar(){
+  const b=(k,v,label,on)=>`<button data-k="${k}" data-v="${v}" class="${on?"on":""}">${label}</button>`;
+  $("bar").innerHTML=b("punct","","@ durğu",cfg.punct)+b("num","","# rəqəm",cfg.num)+"<i></i>"+b("mode","time","vaxt",cfg.mode==="time")+b("mode","words","söz",cfg.mode==="words")+"<i></i>"+(cfg.mode==="time"?[15,30,60,120]:[10,25,50,100]).map(n=>b("amount",n,n,cfg.amount===n)).join("")+"<i></i>"+b("lang","az","azərbaycan",cfg.lang==="az")+b("lang","en","english",cfg.lang==="en");
+}
+$("bar").onclick=e=>{
+  const {k,v}=e.target.dataset;if(!k)return;
+  if(k==="punct"||k==="num")cfg[k]=!cfg[k];else cfg[k]=k==="amount"?+v:v;
+  if(k==="mode")cfg.amount=v==="time"?30:25;
+  try{localStorage.ks=JSON.stringify(cfg)}catch(x){}
+  bar();go(page);
+};
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>go(b.dataset.page));
+$("logo").onclick=()=>go("test");$("again").onclick=$("next").onclick=()=>go("test");$("view").onclick=()=>input.focus();
+$("theme").onchange=e=>{document.documentElement.dataset.theme=e.target.value;try{localStorage.ksTheme=e.target.value}catch(x){}};
+document.addEventListener("keydown",e=>{
+  if($("auth").open)return;
+  if(e.key==="Tab"&&!e.shiftKey||e.key==="Escape"){e.preventDefault();go("test")}
+  else if(!$("test").hidden&&e.key.length===1&&!e.ctrlKey&&!e.metaKey)input.focus();
+});
+$("authBtn").onclick=()=>{if(!db)return;me?db.auth.signOut():$("auth").showModal()};
+$("close").onclick=()=>$("auth").close();
+async function auth(isNew){
+  const email=$("mail").value.trim(),password=$("pass").value,username=$("user").value.trim();
+  if(isNew&&!username){$("authMsg").textContent="İstifadəçi adı yazın.";return}
+  const {data,error}=isNew?await db.auth.signUp({email,password,options:{data:{username},emailRedirectTo:location.href.split("#")[0]}}):await db.auth.signInWithPassword({email,password});
+  if(error){$("authMsg").textContent=error.message;return}
+  if(data.session)$("auth").close();else $("authMsg").textContent="E-poçtunuza gələn təsdiq linkinə klikləyin.";
+}
+$("login").onclick=()=>auth(false);$("signup").onclick=()=>auth(true);
+if(db)db.auth.onAuthStateChange((_,s)=>{me=s?.user||null;$("authBtn").textContent=me?"çıxış ("+(me.user_metadata.username||"hesab")+")":"daxil ol";setTimeout(()=>{save();if(page!=="test")table(page==="mine")})});
+bar();go("test");
+</script>
+</body>
+</html>
